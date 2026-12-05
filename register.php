@@ -2,34 +2,37 @@
 	require_once "includes/helpers.php";
 	require_once "dbconn.php";
 	require_once "classes/customer.php";
-	require_once "classes/vendor.php";
 
 	$customer = new Customer($pdo);
-	$vendor = new Vendor($pdo);
 	$message = "";
+    $csrf = csrf_token();
 
 	$departments = ["BSIT", "SON", "SOE", "Others"];
 	$user_types = ["Student", "Instructor", "Staff"];
 
 	if(isset($_POST['register_btn'])){
-		$firstname = trim($_POST['firstname']);
-		$lastname = trim($_POST['lastname']);
-		$email = trim($_POST['email']);
-		$department = $_POST['department'];
-		$year_level = (int) $_POST['year_level'];
-		$user_type = $_POST['user_type'];
-		$password = $_POST['password'];
+        if (!verify_csrf($_POST['csrf'] ?? null)) { http_response_code(403); exit('Invalid form token. Please reload the page.'); }
+		$firstname = trim((string)($_POST['firstname'] ?? ''));
+		$lastname = trim((string)($_POST['lastname'] ?? ''));
+		$email = trim((string)($_POST['email'] ?? ''));
+		$department = (string)($_POST['department'] ?? '');
+		$year_level = filter_var($_POST['year_level'] ?? '', FILTER_VALIDATE_INT);
+		$user_type = (string)($_POST['user_type'] ?? '');
+		$password = (string)($_POST['password'] ?? '');
 
-		if(!in_array($department, $departments, true) || !in_array($user_type, $user_types, true)){
+		if($firstname === '' || $lastname === '' || strlen($firstname) > 50 || strlen($lastname) > 50 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254){
+            $message = 'Enter a valid name and email address.';
+        }
+        elseif(!in_array($department, $departments, true) || !in_array($user_type, $user_types, true)){
 			$message = "Please choose a valid department and user type.";
 		}
-		elseif($year_level < 1 || $year_level > 9){
+		elseif($year_level === false || $year_level < 1 || $year_level > 9){
 			$message = "Year level must be between 1 and 9.";
 		}
 		elseif(strlen($password) < 6){
 			$message = "Password must be at least 6 characters.";
 		}
-		elseif($customer -> email_exists($email) || $vendor -> email_exists($email) || $email === "admin@gmail.com"){
+		elseif($customer -> email_exists($email)){
 			$message = "That email is already registered.";
 		}
 		else{
@@ -48,9 +51,10 @@
 	<div class="col-md-6">
 		<div class="card shadow-sm">
 			<div class="card-body p-4">
-				<h1 class="h4 text-ub text-center mb-4">UB FOOD STALL REGISTER</h1>
+				<div class="auth-heading"><span class="auth-mark">UB</span><h1 class="h3 text-ub mb-2">Create an account</h1><p class="text-muted mb-4">Register to explore campus food stalls.</p></div>
 				<?php alert($message); ?>
 				<form method="post">
+                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
 					<div class="row g-3">
 						<div class="col-md-6">
 							<label class="form-label">First name</label>

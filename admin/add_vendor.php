@@ -2,27 +2,29 @@
 	require_once "../includes/helpers.php";
 	require_once "../dbconn.php";
 	require_once "../classes/vendor.php";
-	require_once "../classes/customer.php";
 
 	require_role("admin");
 
 	$conn = new Vendor($pdo);
-	$customer = new Customer($pdo);
 	$message = "";
 
 	if(isset($_POST['add_vendor'])){
-		$firstname = trim($_POST['firstname']);
-		$lastname = trim($_POST['lastname']);
-		$contact = trim($_POST['contact']);
-		$email = trim($_POST['email']);
-		$password = $_POST['password'];
-		$location = trim($_POST['location']);
-		$stallname = trim($_POST['stallname']);
+        if (!verify_csrf($_POST['csrf'] ?? null)) { http_response_code(403); exit('Invalid form token.'); }
+		$firstname = trim((string)($_POST['firstname'] ?? ''));
+		$lastname = trim((string)($_POST['lastname'] ?? ''));
+		$contact = trim((string)($_POST['contact'] ?? ''));
+		$email = trim((string)($_POST['email'] ?? ''));
+		$password = (string)($_POST['password'] ?? '');
+		$location = trim((string)($_POST['location'] ?? ''));
+		$stallname = trim((string)($_POST['stallname'] ?? ''));
 
-		if(strlen($password) < 6){
+        if ($firstname === '' || $lastname === '' || strlen($firstname) > 50 || strlen($lastname) > 50 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || !preg_match('/^[0-9+()\-\s]{7,20}$/', $contact) || $stallname === '' || strlen($stallname) > 80 || !in_array($location, ["FGB Building", "RCB Building", "UB Square", "Legacy Building"], true)) {
+            $message = 'Please enter valid vendor and stall details.';
+        }
+		elseif(strlen($password) < 6){
 			$message = "Password must be at least 6 characters.";
 		}
-		elseif($conn -> email_exists($email) || $customer -> email_exists($email) || $email === "admin@gmail.com"){
+		elseif($conn -> email_exists($email)){
 			$message = "That email is already registered.";
 		}
 		else{
@@ -45,6 +47,7 @@
 			<h1 class="h4 text-ub mb-3">Add Vendor</h1>
 			<?php alert($message); ?>
 			<form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 				<h2 class="h6 text-muted">Vendor information</h2>
 				<div class="row g-3 mb-4">
 					<div class="col-md-6"><input class="form-control" type="text" name="firstname" placeholder="First name" value="<?php echo e($_POST['firstname'] ?? ''); ?>" required></div>
@@ -56,7 +59,7 @@
 				<h2 class="h6 text-muted">Stall information</h2>
 				<div class="row g-3 mb-4">
 					<div class="col-md-6"><input class="form-control" type="text" name="stallname" placeholder="Stall name" value="<?php echo e($_POST['stallname'] ?? ''); ?>" required></div>
-					<div class="col-md-6"><input class="form-control" type="text" name="location" placeholder="Location" value="<?php echo e($_POST['location'] ?? ''); ?>" required></div>
+					<div class="col-md-6"><select class="form-select" name="location" aria-label="Location" required><option value="">Select location</option><?php foreach (["FGB Building", "RCB Building", "UB Square", "Legacy Building"] as $locationOption): ?><option value="<?= e($locationOption) ?>" <?= ($_POST['location'] ?? '') === $locationOption ? 'selected' : '' ?>><?= e($locationOption) ?></option><?php endforeach; ?></select></div>
 				</div>
 				<div class="d-flex justify-content-between">
 					<a href="index.php">Cancel</a>

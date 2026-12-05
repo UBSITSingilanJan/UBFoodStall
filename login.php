@@ -4,57 +4,39 @@
 	require_once "classes/customer.php";
 	require_once "classes/vendor.php";
 
-	// Built-in admin account (kept from the original project).
-	const ADMIN_EMAIL = "admin@gmail.com";
-	const ADMIN_PASSWORD = "admin123";
-
 	if(!isset($_POST['login_btn'])){
 		header("Location: index.php");
 		exit;
 	}
 
-	$email = trim($_POST['email']);
-	$password = $_POST['password'];
+	if (!verify_csrf($_POST['csrf'] ?? null)) { header('Location: index.php?error=1'); exit; }
 
-	if($email === ADMIN_EMAIL && $password === ADMIN_PASSWORD){
-		session_regenerate_id(true);
-		$_SESSION["ROLE"] = "admin";
-		$_SESSION["FNAME"] = "Admin";
-		$_SESSION["LNAME"] = "Admin";
+	$email = trim($_POST['email'] ?? '');
+	$password = (string)($_POST['password'] ?? '');
 
-		header("Location: admin/index.php");
-		exit;
-	}
-
-	$customer = new Customer($pdo);
-	$row = $customer -> login($email, $password);
-
-	if($row){
-		session_regenerate_id(true);
-		$_SESSION["ROLE"] = "customer";
-		$_SESSION["USER_TYPE"] = $row['user_type'];
-		$_SESSION["Customer_ID"] = $row['Customer_ID'];
-		$_SESSION["FNAME"] = $row['firstname'];
-		$_SESSION["LNAME"] = $row['lastname'];
-
-		header("Location: customer/index.php");
-		exit;
-	}
-
-	$vendor = new Vendor($pdo);
-	$row = $vendor -> login($email, $password);
-
-	if($row){
-		session_regenerate_id(true);
-		$_SESSION["ROLE"] = "vendor";
-		$_SESSION["USER_TYPE"] = "Vendor";
-		$_SESSION["Vendor_ID"] = $row['Vendor_ID'];
-		$_SESSION["FNAME"] = $row['firstname'];
-		$_SESSION["LNAME"] = $row['lastname'];
-
-		header("Location: vendor/index.php");
-		exit;
-	}
+    $accountQuery = $pdo->prepare('SELECT * FROM users WHERE email = :email LIMIT 1');
+    $accountQuery->execute([':email' => $email]);
+    $account = $accountQuery->fetch();
+    if ($account && password_verify($password, $account['password'])) {
+        session_regenerate_id(true);
+        $role = strtolower($account['role']);
+        $_SESSION['ROLE'] = $role;
+        $_SESSION['USER_ID'] = (int)$account['User_ID'];
+        $_SESSION['FNAME'] = $account['firstname'];
+        $_SESSION['LNAME'] = $account['lastname'];
+        if ($role === 'admin') {
+            $_SESSION['Admin_ID'] = (int)$account['User_ID'];
+            header('Location: admin/index.php'); exit;
+        }
+        if ($role === 'vendor') {
+            $_SESSION['Vendor_ID'] = (int)$account['User_ID'];
+            $_SESSION['USER_TYPE'] = 'Vendor';
+            header('Location: vendor/index.php'); exit;
+        }
+        $_SESSION['Customer_ID'] = (int)$account['User_ID'];
+        $_SESSION['USER_TYPE'] = $account['user_type'];
+        header('Location: customer/index.php'); exit;
+    }
 
 	header("Location: index.php?error=1");
 	exit;

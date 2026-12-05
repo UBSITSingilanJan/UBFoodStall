@@ -1,5 +1,5 @@
 <?php
-	// Analysis for the vendor dashboard. $inventory is a list of product rows (productname, price, stock).
+	
 	class InventoryAnalyzer{
 		private array $inventory;
 
@@ -28,7 +28,7 @@
 			return max(array_column($this -> inventory, 'stock'));
 		}
 
-		// Total value of everything still in stock (price x stock).
+		
 		public function getInventoryValue(){
 			$total = 0;
 			foreach($this -> inventory as $item){

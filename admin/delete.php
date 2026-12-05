@@ -7,15 +7,16 @@
 
 	$conn = new Vendor($pdo);
 
-	// Step 2: the admin confirmed (POST), so delete.
+	
 	if(isset($_POST['confirm_delete'])){
+        if (!verify_csrf($_POST['csrf'] ?? null)) { http_response_code(403); exit('Invalid form token.'); }
 		$conn -> delete_data((int) $_POST['Vendor_ID']);
 
 		header("Location: index.php?deleted=1");
 		exit;
 	}
 
-	// Step 1: show a confirmation page.
+	
 	$id = (int) ($_GET['id'] ?? 0);
 	$row = $conn -> show_update_data($id);
 
@@ -40,6 +41,7 @@
 				including all of its products, will be permanently deleted.
 			</p>
 			<form method="post" class="d-flex justify-content-between">
+                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 				<input type="hidden" name="Vendor_ID" value="<?php echo e($row['Vendor_ID']); ?>">
 				<a class="btn btn-outline-secondary" href="index.php">Cancel</a>
 				<button class="btn btn-danger" name="confirm_delete">Yes, delete</button>

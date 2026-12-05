@@ -1,84 +1,11 @@
 <?php
-session_start();
-require_once "../dbconn.php";
-
-// only a logged in vendor can open this page
-if (!isset($_SESSION["Vendor_ID"])) {
-    header("Location: ../index.php");
-    exit;
-}
-
-class VendorReviews {
-    private $pdo;
-
-    public function __construct($pdo) {
-        $this->pdo = $pdo;
-    }
-
-    // all reviews of the vendor's stall, with the customer who wrote each one
-    public function getReviews($vendorId) {
-        $prep = $this->pdo->prepare("
-            SELECT review.Review_ID, review.rating, review.reviews, review.reviewDate,
-                   customer.firstname, customer.lastname, customer.department, customer.year_level
-            FROM review
-            INNER JOIN food_stall ON review.Stall_ID = food_stall.Stall_ID
-            LEFT JOIN customer ON review.Customer_ID = customer.Customer_ID
-            WHERE food_stall.Vendor_ID = :Vendor_ID
-            ORDER BY review.reviewDate DESC, review.Review_ID DESC
-        ");
-        $prep->execute([":Vendor_ID" => $vendorId]);
-        return $prep->fetchAll();
-    }
-}
-
-$vendorReviews = new VendorReviews($pdo);
-$rows = $vendorReviews->getReviews($_SESSION["Vendor_ID"]);
+require_once '../includes/helpers.php'; require_once '../dbconn.php'; require_once '../classes/vendor.php'; require_role('vendor');
+$vendor=new Vendor($pdo);$vendorStalls=$vendor->find_stalls($_SESSION['Vendor_ID']);$activeStall=$vendor->find_stall($_SESSION['Vendor_ID']);if(!$activeStall){header('Location: ../index.php');exit;}
+$q=$pdo->prepare("SELECT r.rating,r.reviews,r.reviewDate,u.firstname,u.lastname,u.department,u.year_level FROM review r LEFT JOIN users u ON u.User_ID=r.Customer_ID AND u.role='Customer' WHERE r.Stall_ID=? ORDER BY r.reviewDate DESC,r.Review_ID DESC");$q->execute([$activeStall['Stall_ID']]);$rows=$q->fetchAll();$counts=array_fill(1,5,0);foreach($rows as $row){$n=(int)$row['rating'];if($n>=1&&$n<=5)$counts[$n]++;}$rated=array_sum($counts);$sum=0;foreach($counts as $star=>$count)$sum+=$star*$count;
+$base='../';$page_title='Customer Reviews';$vendor_ui=true;$nav=['Dashboard'=>'index.php','Customer Reviews'=>'reviews.php','My Stall'=>'stall.php'];$show_logout=true;require '../includes/header.php';
 ?>
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Customer Reviews</title>
-</head>
-<body>
-    <h1>Customer Reviews</h1>
-    <a href="index.php">Back to Dashboard</a> |
-    <a href="logout.php">Logout</a>
-
-    <hr>
-
-    <table border="1" cellpadding="8">
-        <tr>
-            <th>Date</th>
-            <th>Customer</th>
-            <th>Department</th>
-            <th>Year</th>
-            <th>Rating</th>
-            <th>Review</th>
-        </tr>
-        <?php
-            if (count($rows) > 0) {
-                foreach ($rows as $row) {
-        ?>
-                    <tr>
-                        <td><?php echo $row["reviewDate"]; ?></td>
-                        <td><?php echo $row["firstname"] ? htmlspecialchars($row["firstname"] . " " . $row["lastname"]) : "Anonymous"; ?></td>
-                        <td><?php echo htmlspecialchars($row["department"] ?? ""); ?></td>
-                        <td><?php echo $row["year_level"]; ?></td>
-                        <td><?php echo $row["rating"]; ?> / 5</td>
-                        <td><?php echo htmlspecialchars($row["reviews"]); ?></td>
-                    </tr>
-        <?php
-                }
-            } else {
-        ?>
-                <tr>
-                    <td colspan="6">No reviews yet.</td>
-                </tr>
-        <?php
-            }
-        ?>
-    </table>
-</body>
-</html>
+<section class="dashboard-hero"><small>VENDOR WORKSPACE</small><h1 class="h3">Customer Reviews</h1><p>Read ratings and feedback for your entire stall. Menu items are not rated separately.</p><form method="get" class="mt-3" style="max-width:560px"><label for="active-stall" class="form-label small">Select stall</label><select id="active-stall" name="stall_id" class="form-select" onchange="this.form.submit()"><?php foreach($vendorStalls as $v):?><option value="<?= (int)$v['Stall_ID'] ?>" <?= (int)$v['Stall_ID']===(int)$activeStall['Stall_ID']?'selected':'' ?>><?= e($v['stallname']) ?> — <?= e($v['location']) ?></option><?php endforeach;?></select></form></section>
+<div class="row g-3 mb-4"><?php foreach(['Average rating'=>$rated?number_format($sum/$rated,2).' / 5':'No ratings','Total reviews'=>count($rows),'5-star reviews'=>$counts[5],'1-star reviews'=>$counts[1]] as $label=>$value):?><div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small"><?= e($label) ?></div><div class="h4 mb-0 mt-2"><?= e($value) ?></div></div></div></div><?php endforeach;?></div>
+<div class="card mb-4"><div class="card-body"><h2 class="h5 mb-3">Rating breakdown</h2><?php for($star=5;$star>=1;$star--):$pct=$rated?100*$counts[$star]/$rated:0;?><div class="d-flex align-items-center gap-2 mb-2"><span><?= $star ?> <span class="review-stars">★</span></span><div class="progress flex-grow-1" role="progressbar" aria-label="<?= $star ?> star reviews" aria-valuenow="<?= round($pct) ?>" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:<?= $pct ?>%;background:#bd791b"></div></div><small><?= $counts[$star] ?> (<?= round($pct) ?>%)</small></div><?php endfor;?></div></div>
+<h2 class="h5 mb-3">All customer feedback</h2><?php if(!$rows):?><div class="empty-state"><h3 class="h6">No reviews yet</h3><p>Customer reviews for this stall will appear here.</p></div><?php endif;?><?php foreach($rows as $row):$n=max(0,min(5,(int)$row['rating']));?><article class="card mb-3"><div class="card-body"><div class="d-flex justify-content-between gap-2"><strong><?= e(trim(($row['firstname']??'').' '.($row['lastname']??''))?:'Anonymous') ?></strong><small class="text-muted"><?= e($row['reviewDate']) ?></small></div><div class="review-stars my-2"><?= str_repeat('★',$n).str_repeat('☆',5-$n) ?> <span class="text-muted"><?= $n ?>/5</span></div><p class="mb-2"><?= e($row['reviews']) ?></p><small class="text-muted"><?= e($row['department']??'') ?><?= !empty($row['year_level'])?' · Year '.$row['year_level']:'' ?></small></div></article><?php endforeach;?>
+<?php require '../includes/footer.php';?>

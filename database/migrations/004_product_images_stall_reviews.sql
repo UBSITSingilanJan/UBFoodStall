@@ -1,0 +1,1 @@
+ALTER TABLE product ADD COLUMN image_path VARCHAR(255) DEFAULT NULL AFTER productname;

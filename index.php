@@ -1,7 +1,7 @@
 <?php
 	require_once "includes/helpers.php";
 
-	// Already logged in? Go straight to your own dashboard.
+	
 	if(isset($_SESSION["ROLE"])){
 		header("Location: " . home_for_role($_SESSION["ROLE"]));
 		exit;
@@ -15,6 +15,7 @@
 		$message = "Invalid email or password.";
 	}
 	$success = isset($_GET["registered"]) ? "Account created! You can now log in." : "";
+    $csrf = csrf_token();
 
 	require "includes/header.php";
 ?>
@@ -22,9 +23,10 @@
 	<div class="col-md-5">
 		<div class="card shadow-sm">
 			<div class="card-body p-4">
-				<h1 class="h4 text-ub text-center mb-4">UB FOOD STALL LOGIN</h1>
+				<div class="auth-heading"><span class="auth-mark">UB</span><h1 class="h3 text-ub mb-2">Welcome back</h1><p class="text-muted mb-4">Sign in to your UB Food Stall account.</p></div>
 				<?php alert($message); alert($success, "success"); ?>
 				<form method="post" action="login.php">
+                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
 					<div class="mb-3">
 						<label class="form-label" for="email">Email</label>
 						<input class="form-control" type="email" id="email" name="email" placeholder="Email" required>

@@ -1,5 +1,5 @@
 <?php
-	// Analysis for the customer dashboard. $menu is a list of product rows (productname, price).
+	
 	class MenuAnalyzer{
 		private array $menu;
 		private float $budget;

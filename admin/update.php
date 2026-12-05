@@ -2,16 +2,15 @@
 	require_once "../includes/helpers.php";
 	require_once "../dbconn.php";
 	require_once "../classes/vendor.php";
-	require_once "../classes/customer.php";
 
 	require_role("admin");
 
 	$conn = new Vendor($pdo);
-	$customer = new Customer($pdo);
 	$message = "";
 
 	$id = (int) ($_GET['id'] ?? $_POST['Vendor_ID'] ?? 0);
-	$row = $conn -> show_update_data($id);
+	$stall_id = (int) ($_GET['stall_id'] ?? $_POST['Stall_ID'] ?? 0);
+	$row = $conn -> show_update_data($id, $stall_id);
 
 	if(!$row){
 		header("Location: index.php");
@@ -19,27 +18,31 @@
 	}
 
 	if(isset($_POST['update_vendor'])){
-		$firstname = trim($_POST['firstname']);
-		$lastname = trim($_POST['lastname']);
-		$contact = trim($_POST['contact']);
-		$email = trim($_POST['email']);
-		$password = $_POST['password'];
-		$location = trim($_POST['location']);
-		$stallname = trim($_POST['stallname']);
+        if (!verify_csrf($_POST['csrf'] ?? null)) { http_response_code(403); exit('Invalid form token.'); }
+		$firstname = trim((string)($_POST['firstname'] ?? ''));
+		$lastname = trim((string)($_POST['lastname'] ?? ''));
+		$contact = trim((string)($_POST['contact'] ?? ''));
+		$email = trim((string)($_POST['email'] ?? ''));
+		$password = (string)($_POST['password'] ?? '');
+		$location = trim((string)($_POST['location'] ?? ''));
+		$stallname = trim((string)($_POST['stallname'] ?? ''));
 
-		if($password !== "" && strlen($password) < 6){
+        if ($firstname === '' || $lastname === '' || strlen($firstname) > 50 || strlen($lastname) > 50 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || !preg_match('/^[0-9+()\-\s]{7,20}$/', $contact) || $stallname === '' || strlen($stallname) > 80 || !in_array($location, ["FGB Building", "RCB Building", "UB Square", "Legacy Building"], true)) {
+            $message = 'Please enter valid vendor and stall details.';
+        }
+		elseif($password !== "" && strlen($password) < 6){
 			$message = "Password must be at least 6 characters (or leave it blank to keep the current one).";
 		}
-		elseif($conn -> email_exists($email, $id) || $customer -> email_exists($email) || $email === "admin@gmail.com"){
+		elseif($conn -> email_exists($email, $id)){
 			$message = "That email is already registered.";
 		}
 		else{
-			$conn -> update_data($id, $firstname, $lastname, $contact, $email, $password, "Vendor", $location, $stallname);
+			$conn -> update_data($id, (int)$row["Stall_ID"], $firstname, $lastname, $contact, $email, $password, "Vendor", $location, $stallname);
 
 			header("Location: index.php?saved=1");
 			exit;
 		}
-		// Keep what the admin typed if there was an error.
+		
 		$row = array_merge($row, $_POST);
 	}
 
@@ -55,7 +58,9 @@
 			<h1 class="h4 text-ub mb-3">Update Vendor</h1>
 			<?php alert($message); ?>
 			<form method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
 				<input type="hidden" name="Vendor_ID" value="<?php echo e($id); ?>">
+                <input type="hidden" name="Stall_ID" value="<?php echo e($row['Stall_ID']); ?>">
 				<h2 class="h6 text-muted">Vendor information</h2>
 				<div class="row g-3 mb-4">
 					<div class="col-md-6"><input class="form-control" type="text" name="firstname" placeholder="First name" value="<?php echo e($row['firstname']); ?>" required></div>
@@ -67,7 +72,7 @@
 				<h2 class="h6 text-muted">Stall information</h2>
 				<div class="row g-3 mb-4">
 					<div class="col-md-6"><input class="form-control" type="text" name="stallname" placeholder="Stall name" value="<?php echo e($row['stallname']); ?>" required></div>
-					<div class="col-md-6"><input class="form-control" type="text" name="location" placeholder="Location" value="<?php echo e($row['location']); ?>" required></div>
+					<div class="col-md-6"><select class="form-select" name="location" required><option value="">Select location</option><?php foreach (["FGB Building", "RCB Building", "UB Square", "Legacy Building"] as $locationOption): ?><option value="<?= e($locationOption) ?>" <?= ($row['location'] ?? '') === $locationOption ? 'selected' : '' ?>><?= e($locationOption) ?></option><?php endforeach; ?></select></div>
 				</div>
 				<div class="d-flex justify-content-between">
 					<a href="index.php">Cancel</a>
